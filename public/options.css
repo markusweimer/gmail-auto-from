@@ -1,0 +1,195 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 Markus Weimer */
+:root {
+  --fg: #202124;
+  --muted: #5f6368;
+  --border: #dadce0;
+  --accent: #1a73e8;
+  --accent-fg: #fff;
+  --error: #d93025;
+  --error-bg: #fce8e6;
+  --ok: #188038;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Google Sans", Roboto, Arial, sans-serif;
+  color: var(--fg);
+  margin: 0;
+  padding: 24px;
+  background: #fff;
+}
+
+main {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 20px;
+  font-weight: 500;
+  margin: 0 0 8px;
+}
+
+.intro,
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.hint {
+  margin-top: 16px;
+}
+
+code {
+  background: #f1f3f4;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 16px;
+}
+
+th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+td {
+  padding: 6px 8px;
+  vertical-align: top;
+}
+
+.col-order {
+  width: 68px;
+}
+
+.col-sub {
+  width: 90px;
+  text-align: center;
+}
+
+.col-actions {
+  width: 40px;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+input[type="text"].invalid {
+  border-color: var(--error);
+  background: var(--error-bg);
+}
+
+td.col-sub {
+  text-align: center;
+}
+
+.field-error {
+  color: var(--error);
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+.icon-btn {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.icon-btn:hover {
+  background: #f1f3f4;
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.order-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+button {
+  font: inherit;
+}
+
+button.primary,
+#add-rule {
+  border-radius: 6px;
+  padding: 8px 16px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}
+
+button.primary:disabled {
+  background: #f1f3f4;
+  color: var(--muted);
+  border-color: var(--border);
+  cursor: default;
+}
+
+.status {
+  font-size: 13px;
+}
+
+.status.ok {
+  color: var(--ok);
+}
+
+.status.err {
+  color: var(--error);
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 20px 8px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  margin-top: 16px;
+}

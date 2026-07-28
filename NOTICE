@@ -1,0 +1,22 @@
+Gmail Auto From-Address
+Copyright 2026 Markus Weimer
+
+This product is licensed under the Apache License, Version 2.0 (the "License");
+you may not use this product except in compliance with the License. A copy of
+the License is included in the LICENSE file and may also be obtained at:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+================================================================================
+Third-party software
+================================================================================
+
+The built extension (the contents of the dist/ directory) redistributes the
+following third-party software:
+
+InboxSDK (@inboxsdk/core)
+  Copyright (c) Streak Inc. and the InboxSDK authors
+  Homepage: https://www.inboxsdk.com/
+  Source:   https://github.com/InboxSDK/InboxSDK
+  Licensed under the MIT License OR the Apache License, Version 2.0, at the
+  recipient's option. This product uses it under the Apache License, Version 2.0.

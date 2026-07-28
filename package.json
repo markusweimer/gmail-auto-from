@@ -1,0 +1,24 @@
+{
+  "name": "gmail-auto-from",
+  "version": "0.1.0",
+  "description": "Chrome extension that auto-selects the Gmail From address based on recipient patterns.",
+  "private": true,
+  "license": "Apache-2.0",
+  "author": "Markus Weimer",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@inboxsdk/core": "^2.1.4"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.2.2",
+    "esbuild": "^0.23.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}

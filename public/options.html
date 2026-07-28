@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 Markus Weimer -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gmail Auto From-Address — Options</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Gmail Auto From-Address</h1>
+      <p class="intro">
+        Define rules that pick a <strong>From</strong> address based on the email's
+        recipients. Rules are checked top to bottom; the first rule whose pattern
+        matches any recipient (To, Cc or Bcc) wins. The <strong>From</strong> address
+        must exactly match one of your Gmail
+        <em>Settings → Accounts → “Send mail as”</em> aliases.
+      </p>
+
+      <table id="rules-table">
+        <thead>
+          <tr>
+            <th class="col-order">Order</th>
+            <th class="col-pattern">Recipient pattern</th>
+            <th class="col-from">From address</th>
+            <th class="col-sub" title="Also match subdomains of the pattern's domain">
+              Subdomains
+            </th>
+            <th class="col-actions"></th>
+          </tr>
+        </thead>
+        <tbody id="rules-body"></tbody>
+      </table>
+
+      <p id="empty-state" class="empty" hidden>
+        No rules yet. Add one to start switching From addresses automatically.
+      </p>
+
+      <div class="toolbar">
+        <button id="add-rule" type="button">+ Add rule</button>
+        <span class="spacer"></span>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
+        <button id="save" type="button" class="primary">Save</button>
+      </div>
+
+      <p class="hint">
+        Pattern examples: <code>*@apache.org</code> (exact domain),
+        with <em>Subdomains</em> checked it also matches
+        <code>id@ci.apache.org</code>. <code>*</code> matches any characters and
+        <code>?</code> matches a single character.
+      </p>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
