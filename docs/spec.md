@@ -17,12 +17,17 @@ watches the recipient list (To/Cc/Bcc) and, when a recipient matches a configure
 sets the compose window's From address to the rule's target — unless the user has
 manually changed the From address in that compose window.
 
+All Gmail interaction is isolated behind a small `GmailAdapter` interface (see
+[Gmail adapter abstraction](#gmail-adapter-abstraction)); InboxSDK is one
+implementation of it. The rule matching, storage, and notice logic are
+platform-agnostic and do not depend on InboxSDK directly.
+
 ## Confirmed Decisions
 
 | Topic | Decision |
 |-------|----------|
 | Rule configuration | **Options page** UI backed by `chrome.storage.sync`. (Rules were originally hardcoded in `rules.ts`; that seed is removed — see "Configuration UI".) |
-| Gmail integration | **InboxSDK** (robust against Gmail DOM changes). |
+| Gmail integration | **InboxSDK** (robust against Gmail DOM changes), accessed through a `GmailAdapter` abstraction so alternative implementations (e.g. vanilla DOM) can be added without touching the core logic. |
 | Trigger recipients | **Any** recipient in To, Cc, or Bcc matching a pattern. |
 | Subdomain matching | Per-rule opt-in via `matchSubdomains`. When enabled, a domain pattern also matches any subdomain (e.g. `id@subdomain.apache.org`). |
 | Dynamism | **Live** — re-evaluate whenever recipients change; **never override** a manual From change by the user. |
@@ -191,7 +196,9 @@ matching core (`matcher.ts`) needs no changes — only the source of the rules c
 ├── docs/
 │   └── spec.md                 # this document
 ├── src/
-│   ├── content.ts              # entry: InboxSDK init + compose handler + eval logic + notice
+│   ├── content.ts              # entry: wires the adapter to eval logic + notice
+│   ├── gmail-adapter.ts        # GmailAdapter / ComposeSession interfaces (browser-agnostic)
+│   ├── inboxsdk-adapter.ts     # GmailAdapter implementation backed by InboxSDK
 │   ├── matcher.ts              # glob compilation + recipient matching helpers
 │   ├── notice.ts               # pure text helper for the auto-From banner
 │   ├── rules.ts                # Rule type (rule list now lives in storage, not code)
@@ -205,6 +212,29 @@ matching core (`matcher.ts`) needs no changes — only the source of the rules c
 ├── tsconfig.json
 └── (build tooling: esbuild bundling content.ts + options.ts to dist/)
 ```
+
+## Gmail adapter abstraction
+
+All Gmail-specific behavior lives behind a `GmailAdapter` interface
+(`src/gmail-adapter.ts`), which exposes:
+
+- `load()` — initialize the integration.
+- `onCompose(handler)` — invoke `handler` for each compose window that opens,
+  passing a `ComposeSession`.
+
+A `ComposeSession` provides the operations the core logic needs, in terms of
+plain email strings and callbacks (no InboxSDK types leak out):
+
+- reads: `getRecipients()`, `getFromChoices()`, `getCurrentFrom()`
+- actions: `setFrom(email)`, `addNotice()`
+- events: `onRecipientsChanged(cb)`, `onFromChanged(cb)`, `onDestroy(cb)`
+
+`src/content.ts` depends only on these interfaces. The default implementation is
+`InboxSdkAdapter` (`src/inboxsdk-adapter.ts`), which wraps InboxSDK's
+`ComposeView`. Supporting another browser — or dropping the InboxSDK/App-ID
+runtime dependency — is a matter of providing an alternative `GmailAdapter`
+(e.g. a vanilla-DOM implementation) and selecting it in `content.ts`; no changes
+to the matching, storage, or notice logic are required.
 
 ## Manifest V3 / InboxSDK Notes
 

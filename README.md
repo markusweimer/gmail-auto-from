@@ -8,7 +8,9 @@ See [`docs/spec.md`](docs/spec.md) for the full design and decisions.
 
 ## How it works
 
-- Uses [InboxSDK](https://www.inboxsdk.com/) to hook into Gmail compose windows.
+- Uses [InboxSDK](https://www.inboxsdk.com/) to hook into Gmail compose windows,
+  accessed through a small `GmailAdapter` abstraction so the core logic stays
+  independent of InboxSDK (see [`docs/spec.md`](docs/spec.md)).
 - Watches the **To / Cc / Bcc** recipients live.
 - When any recipient matches a rule, sets the compose window's From address.
 - Shows a brief banner in the compose window confirming the change (auto-dismisses

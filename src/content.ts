@@ -1,30 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Markus Weimer
-import * as InboxSDK from "@inboxsdk/core";
-import type ComposeView from "@inboxsdk/core/src/platform-implementation-js/views/compose-view";
 import { type Rule } from "./rules";
 import { selectRule } from "./matcher";
 import { fromNoticeText } from "./notice";
 import { loadConfig, subscribeRules } from "./storage";
-
-/**
- * InboxSDK app id. Registered at https://www.inboxsdk.com/register.
- */
-const APP_ID = "sdk_GMailReplyTo_6ca39ce6c3";
+import type { ComposeNotice, ComposeSession, GmailAdapter } from "./gmail-adapter";
+import { InboxSdkAdapter } from "./inboxsdk-adapter";
 
 const LOG_PREFIX = "[gmail-auto-from]";
 
 /** How long the "From set to ..." notice stays visible, in milliseconds. */
 const NOTICE_TIMEOUT_MS = 4000;
 
-/** Minimal structural type for the notice returned by addComposeNotice(). */
-interface DismissableNotice {
-  el: HTMLElement;
-  destroy(): void;
-  destroyed: boolean;
-}
+/**
+ * The Gmail integration used by this content script. Swapping this for a
+ * different {@link GmailAdapter} implementation (e.g. a vanilla-DOM one) is all
+ * that is required to support another browser; the logic below is adapter-agnostic.
+ */
+const adapter: GmailAdapter = new InboxSdkAdapter();
 
-// Runs the moment the content script is injected, before InboxSDK loads.
+// Runs the moment the content script is injected, before the adapter loads.
 // If you don't see this line in the Gmail console (with verbose logging on), the
 // content script isn't being injected (check the manifest matches / that it loaded).
 console.debug(`${LOG_PREFIX} content script injected on ${location.href}`);
@@ -68,7 +63,7 @@ interface ComposeState {
   /** The From value we most recently set programmatically (lowercased). */
   lastAutoSetFrom: string | null;
   /** The currently displayed notice, if any. */
-  currentNotice: DismissableNotice | null;
+  currentNotice: ComposeNotice | null;
   /** Handle for the pending notice auto-dismiss timer. */
   noticeTimer: number | null;
 }
@@ -77,25 +72,25 @@ interface ComposeState {
 let rules: Rule[] = [];
 
 /** Registry of compose windows currently open, so we can re-evaluate them live. */
-const activeComposes = new Map<ComposeView, ComposeState>();
+const activeComposes = new Map<ComposeSession, ComposeState>();
 
 /** Re-run evaluation for every open compose that hasn't been manually overridden. */
 function reevaluateAll(): void {
-  for (const [composeView, state] of activeComposes) {
-    if (!state.userOverrode) evaluate(composeView, state);
+  for (const [compose, state] of activeComposes) {
+    if (!state.userOverrode) evaluate(compose, state);
   }
 }
 
 /** Show a transient banner announcing an auto-selected From address. */
 function showFromNotice(
-  composeView: ComposeView,
+  compose: ComposeSession,
   state: ComposeState,
   rule: Rule,
 ): void {
   injectStylesOnce();
   clearFromNotice(state);
 
-  const notice = composeView.addComposeNotice() as DismissableNotice;
+  const notice = compose.addNotice();
   notice.el.classList.add("gaf-notice");
   notice.el.textContent = fromNoticeText(rule);
   state.currentNotice = notice;
@@ -119,20 +114,11 @@ function clearFromNotice(state: ComposeState): void {
   state.currentNotice = null;
 }
 
-/** Collect all recipient emails across To, Cc and Bcc. */
-function allRecipients(composeView: ComposeView): string[] {
-  return [
-    ...composeView.getToRecipients(),
-    ...composeView.getCcRecipients(),
-    ...composeView.getBccRecipients(),
-  ].map((c) => c.emailAddress);
-}
-
 /** Evaluate the rules for a compose window and set the From address if needed. */
-function evaluate(composeView: ComposeView, state: ComposeState): void {
+function evaluate(compose: ComposeSession, state: ComposeState): void {
   if (state.userOverrode) return;
 
-  const recipients = allRecipients(composeView);
+  const recipients = compose.getRecipients();
   const rule = selectRule(recipients, rules);
   console.debug(
     `${LOG_PREFIX} evaluate: recipients=[${recipients.join(", ")}] ` +
@@ -140,7 +126,7 @@ function evaluate(composeView: ComposeView, state: ComposeState): void {
   );
   if (!rule) return;
 
-  const choices = composeView.getFromContactChoices().map((c) => c.emailAddress);
+  const choices = compose.getFromChoices();
   const target = choices.find(
     (email) => email.toLowerCase() === rule.from.toLowerCase(),
   );
@@ -153,42 +139,36 @@ function evaluate(composeView: ComposeView, state: ComposeState): void {
     return;
   }
 
-  const current = composeView.getFromContact().emailAddress;
+  const current = compose.getCurrentFrom();
   if (current.toLowerCase() === target.toLowerCase()) {
     console.debug(`${LOG_PREFIX} From already set to ${target}; nothing to do.`);
     return;
   }
 
   state.lastAutoSetFrom = target.toLowerCase();
-  composeView.setFromEmail(target);
-  showFromNotice(composeView, state, rule);
+  compose.setFrom(target);
+  showFromNotice(compose, state, rule);
   console.info(`${LOG_PREFIX} set From to ${target} (rule: ${rule.pattern})`);
 }
 
-function handleComposeView(composeView: ComposeView): void {
+function handleCompose(compose: ComposeSession): void {
   const state: ComposeState = {
     userOverrode: false,
     lastAutoSetFrom: null,
     currentNotice: null,
     noticeTimer: null,
   };
-  const reevaluate = () => evaluate(composeView, state);
-  activeComposes.set(composeView, state);
+  const reevaluate = () => evaluate(compose, state);
+  activeComposes.set(compose, state);
 
-  // Re-evaluate whenever recipients change. `recipientsChanged` is the primary
-  // signal; the granular *ContactAdded events are listened to as well for
-  // robustness, since the aggregate event can occasionally be missed.
-  composeView.on("recipientsChanged", reevaluate);
-  composeView.on("toContactAdded", reevaluate);
-  composeView.on("ccContactAdded", reevaluate);
-  composeView.on("bccContactAdded", reevaluate);
+  // Re-evaluate whenever recipients change.
+  compose.onRecipientsChanged(reevaluate);
 
   // Detect manual From changes: any change to a value other than the one we set
   // ourselves is treated as a user override, after which we stop managing From.
   // We ignore events until we've auto-set at least once, because Gmail fires this
   // event with the default From when a compose window opens (not a user action).
-  composeView.on("fromContactChanged", (data) => {
-    const changedTo = data.contact.emailAddress.toLowerCase();
+  compose.onFromChanged((changedTo) => {
     if (state.lastAutoSetFrom === null) return; // initial/default From, not user-driven
     if (changedTo === state.lastAutoSetFrom) return; // our own change
     state.userOverrode = true;
@@ -197,24 +177,25 @@ function handleComposeView(composeView: ComposeView): void {
   });
 
   // Clean up any pending notice/timer and deregister when the compose closes.
-  composeView.on("destroy", () => {
+  compose.onDestroy(() => {
     clearFromNotice(state);
-    activeComposes.delete(composeView);
+    activeComposes.delete(compose);
   });
 
   // Evaluate once for the initial recipient set (e.g. replies, mailto links).
   // Rules may still be loading; reevaluateAll() re-runs this once they arrive.
-  evaluate(composeView, state);
+  evaluate(compose, state);
 }
 
-console.debug(`${LOG_PREFIX} calling InboxSDK.load()...`);
-InboxSDK.load(2, APP_ID)
-  .then((sdk) => {
-    sdk.Compose.registerComposeViewHandler(handleComposeView);
+console.debug(`${LOG_PREFIX} loading Gmail adapter...`);
+adapter.onCompose(handleCompose);
+adapter
+  .load()
+  .then(() => {
     console.info(`${LOG_PREFIX} initialized.`);
   })
   .catch((err) => {
-    console.error(`${LOG_PREFIX} failed to load InboxSDK:`, err);
+    console.error(`${LOG_PREFIX} failed to load Gmail adapter:`, err);
   });
 
 // Load rules from storage, then keep them up to date. Any compose windows opened
