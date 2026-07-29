@@ -38,7 +38,10 @@ const options = {
   format: "iife",
   target: "es2020",
   outdir,
-  sourcemap: true,
+  // Minify production builds (shrinks the InboxSDK-heavy content bundle).
+  // In watch mode, skip minification and emit sourcemaps for easier debugging.
+  minify: !watch,
+  sourcemap: watch,
   logLevel: "info",
 };
 
